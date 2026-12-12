@@ -2,6 +2,16 @@
 import db
 from classifier import ISSUE_TYPES, TEAMS, classify
 
+
+
+def _opt(schema: dict) -> dict:
+    """Optional field: the model may send null instead of leaving it out."""
+    schema = dict(schema)
+    schema["type"] = [schema["type"], "null"]
+    if "enum" in schema:
+        schema["enum"] = list(schema["enum"]) + [None]
+    return schema
+
 TOOL_SCHEMAS = [
     {
         "type": "function",
@@ -15,7 +25,7 @@ TOOL_SCHEMAS = [
                     "location": {"type": "string", "description": "Building, floor, room or area, e.g. 'Block A, Floor 2, Room 204'"},
                     "description": {"type": "string", "description": "Clear summary of the problem in the user's words"},
                     "priority": {"type": "string", "enum": db.PRIORITIES, "description": "Your suggested priority"},
-                    "reported_by": {"type": "string", "description": "Reporter's name if they gave it"},
+                    "reported_by": _opt({"type": "string", "description": "Reporter's name if they gave it"}),
                 },
                 "required": ["issue_type", "location", "description", "priority"],
             },
@@ -41,11 +51,11 @@ TOOL_SCHEMAS = [
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "status": {"type": "string", "enum": db.STATUSES},
-                    "priority": {"type": "string", "enum": db.PRIORITIES},
-                    "team": {"type": "string", "enum": TEAMS},
-                    "search": {"type": "string"},
-                    "limit": {"type": "integer", "default": 10},
+                    "status": _opt({"type": "string", "enum": db.STATUSES}),
+                    "priority": _opt({"type": "string", "enum": db.PRIORITIES}),
+                    "team": _opt({"type": "string", "enum": TEAMS}),
+                    "search": _opt({"type": "string"}),
+                    "limit": _opt({"type": "integer"}),
                 },
             },
         },
@@ -59,10 +69,10 @@ TOOL_SCHEMAS = [
                 "type": "object",
                 "properties": {
                     "incident_id": {"type": "string"},
-                    "status": {"type": "string", "enum": db.STATUSES},
-                    "priority": {"type": "string", "enum": db.PRIORITIES},
-                    "assigned_team": {"type": "string", "enum": TEAMS},
-                    "note": {"type": "string"},
+                    "status": _opt({"type": "string", "enum": db.STATUSES}),
+                    "priority": _opt({"type": "string", "enum": db.PRIORITIES}),
+                    "assigned_team": _opt({"type": "string", "enum": TEAMS}),
+                    "note": _opt({"type": "string"}),
                 },
                 "required": ["incident_id"],
             },
@@ -129,6 +139,7 @@ def run_tool(name: str, args: dict) -> dict:
     fn = TOOL_FUNCTIONS.get(name)
     if not fn:
         return {"error": f"Unknown tool {name}"}
+    args = {k: v for k, v in (args or {}).items() if v is not None}
     try:
         return fn(**args)
     except TypeError as e:
